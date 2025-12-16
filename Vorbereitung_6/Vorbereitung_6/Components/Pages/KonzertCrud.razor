@@ -1,0 +1,288 @@
+﻿@page "/KonzertCrud"
+@using Vorbereitung_6.Models
+@rendermode InteractiveServer
+
+<PageTitle>Konzert CRUD</PageTitle>
+
+<h3>Konzert CRUD (Select / Insert / Update / Remove)</h3>
+
+<button class="btn btn-primary mb-3" @onclick="SelectAll">Select all</button>
+
+@if (konzerte == null)
+{
+    <p>Daten noch nicht geladen</p>
+}
+else
+{
+    @foreach (var k in konzerte)
+    {
+        <h5>
+            ID: @k.KonzertId |
+            Künstler: @k.Kuenstler |
+            Ort: @k.Ort |
+            Datum: @k.Datum.ToString("yyyy-MM-dd") |
+            Preis: @k.TicketPreisChf CHF |
+            Ausverkauft: @(k.Ausverkauft ? "Ja" : "Nein")
+        </h5>
+    }
+}
+
+@if (!string.IsNullOrWhiteSpace(statusMessage))
+{
+    <p class="mt-2 text-info">@statusMessage</p>
+}
+
+<hr />
+
+<h4>Insert</h4>
+
+<div class="mb-2">
+    <label>Künstler</label>
+    <input class="form-control" @bind="newKonzert.Kuenstler" />
+</div>
+
+<div class="mb-2">
+    <label>Ort</label>
+    <input class="form-control" @bind="newKonzert.Ort" />
+</div>
+
+<div class="mb-2">
+    <label>Datum</label>
+    <input class="form-control" type="date" @bind="newKonzert.Datum" />
+</div>
+
+<div class="mb-2">
+    <label>Ticketpreis (CHF)</label>
+    <input class="form-control" type="number" step="0.01" @bind="newKonzert.TicketPreisChf" />
+</div>
+
+<div class="mb-3">
+    <label>Ausverkauft</label>
+    <select class="form-select" @bind="newKonzert.Ausverkauft">
+        <option value="false">Nein</option>
+        <option value="true">Ja</option>
+    </select>
+</div>
+
+<button class="btn btn-success mb-3" @onclick="InsertKonzert">Insert</button>
+
+<hr />
+
+<h4>Update</h4>
+
+<div class="mb-2">
+    <label>Konzert-ID</label>
+    <input class="form-control" type="number" @bind="searchId" />
+</div>
+
+<button class="btn btn-primary mb-3" @onclick="LoadKonzert">Konzert laden</button>
+
+@if (editKonzert == null)
+{
+    <p>Kein Konzert geladen.</p>
+}
+else
+{
+    <div class="border rounded p-3">
+        <div class="mb-2">
+            <label>ID (nur anzeigen)</label>
+            <input class="form-control" value="@editKonzert.KonzertId" disabled />
+        </div>
+
+        <div class="mb-2">
+            <label>Künstler</label>
+            <input class="form-control" @bind="editKonzert.Kuenstler" />
+        </div>
+
+        <div class="mb-2">
+            <label>Ort</label>
+            <input class="form-control" @bind="editKonzert.Ort" />
+        </div>
+
+        <div class="mb-2">
+            <label>Datum</label>
+            <input class="form-control" type="date" @bind="editKonzert.Datum" />
+        </div>
+
+        <div class="mb-2">
+            <label>Ticketpreis (CHF)</label>
+            <input class="form-control" type="number" step="0.01" @bind="editKonzert.TicketPreisChf" />
+        </div>
+
+        <div class="mb-3">
+            <label>Ausverkauft</label>
+            <select class="form-select" @bind="editKonzert.Ausverkauft">
+                <option value="false">Nein</option>
+                <option value="true">Ja</option>
+            </select>
+        </div>
+
+        <button class="btn btn-success" @onclick="UpdateKonzert">
+            Änderungen speichern
+        </button>
+    </div>
+}
+
+<hr />
+
+<h4>Remove (Dropdown)</h4>
+
+<p role="status">Gelöscht: @deletedCount</p>
+
+@if (konzertListe == null)
+{
+    <p>Lade Konzerte…</p>
+}
+else
+{
+    <div class="mb-2">
+        <label class="form-label">Konzert auswählen</label>
+        <select class="form-select" @bind="removeId">
+            <option value="0">-- bitte auswählen --</option>
+            @foreach (var k in konzertListe)
+            {
+                <option value="@k.KonzertId">@k.KonzertId - @k.Kuenstler (@k.Ort)</option>
+            }
+        </select>
+    </div>
+
+    <button class="btn btn-danger" @onclick="RemoveKonzert" disabled="@(removeId == 0)">
+        Ausgewähltes Konzert löschen
+    </button>
+}
+
+@code {
+    // Select
+    private IQueryable<Konzert>? konzerte;
+
+    // Messages / counts
+    private string? statusMessage;
+    private int deletedCount = 0;
+
+    // Insert
+    private Konzert newKonzert = new Konzert()
+    {
+        Datum = DateOnly.FromDateTime(DateTime.Today)
+    };
+
+    // Update
+    private int? searchId;
+    private Konzert? editKonzert;
+
+    // Remove (Dropdown)
+    private int removeId = 0;
+    private List<Konzert>? konzertListe;
+
+    // DbContext
+    private MyDbContext myDbContext = new MyDbContext();
+
+    protected override void OnInitialized()
+    {
+        konzertListe = myDbContext.Set<Konzert>()
+            .OrderBy(x => x.KonzertId)
+            .ToList();
+    }
+
+    private void RefreshLists()
+    {
+        konzerte = myDbContext.Set<Konzert>().Select(x => x);
+
+        konzertListe = myDbContext.Set<Konzert>()
+            .OrderBy(x => x.KonzertId)
+            .ToList();
+    }
+
+    private void SelectAll()
+    {
+        statusMessage = string.Empty;
+        konzerte = myDbContext.Set<Konzert>().Select(x => x);
+    }
+
+    private void InsertKonzert()
+    {
+        statusMessage = string.Empty;
+
+        if (string.IsNullOrWhiteSpace(newKonzert.Kuenstler) ||
+            string.IsNullOrWhiteSpace(newKonzert.Ort))
+        {
+            statusMessage = "Bitte mindestens Künstler und Ort ausfüllen.";
+            return;
+        }
+
+        myDbContext.Set<Konzert>().Add(newKonzert);
+        myDbContext.SaveChanges();
+
+        statusMessage = $"Konzert mit ID {newKonzert.KonzertId} wurde gespeichert.";
+
+        newKonzert = new Konzert() { Datum = DateOnly.FromDateTime(DateTime.Today) };
+        RefreshLists();
+    }
+
+    private void LoadKonzert()
+    {
+        statusMessage = string.Empty;
+        editKonzert = null;
+
+        if (searchId == null)
+        {
+            statusMessage = "Bitte eine gültige ID eingeben.";
+            return;
+        }
+
+        editKonzert = myDbContext.Set<Konzert>()
+            .FirstOrDefault(x => x.KonzertId == searchId.Value);
+
+        if (editKonzert == null)
+        {
+            statusMessage = $"Kein Konzert mit ID {searchId.Value} gefunden.";
+        }
+        else
+        {
+            statusMessage = $"Konzert mit ID {searchId.Value} geladen.";
+        }
+    }
+
+    private void UpdateKonzert()
+    {
+        if (editKonzert == null)
+        {
+            statusMessage = "Kein Konzert geladen.";
+            return;
+        }
+
+        myDbContext.SaveChanges();
+        statusMessage = $"Konzert mit ID {editKonzert.KonzertId} aktualisiert.";
+
+        RefreshLists();
+    }
+
+    private void RemoveKonzert()
+    {
+        statusMessage = string.Empty;
+
+        if (removeId == 0)
+        {
+            statusMessage = "Bitte zuerst ein Konzert auswählen.";
+            return;
+        }
+
+        var del = myDbContext.Set<Konzert>()
+            .FirstOrDefault(x => x.KonzertId == removeId);
+
+        if (del != null)
+        {
+            myDbContext.Remove(del);
+            myDbContext.SaveChanges();
+
+            deletedCount++;
+            statusMessage = "Konzert wurde gelöscht.";
+        }
+        else
+        {
+            statusMessage = "Konzert nicht gefunden.";
+        }
+
+        removeId = 0;
+        RefreshLists();
+    }
+}
